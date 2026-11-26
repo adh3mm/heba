@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beautiful Thread Heart | Poornas Tech Talk</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  body { display: flex; align-items: center; justify-content: center; }
+  canvas { background: #000; max-width: 100vw; max-height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<script>
+// ---------------- SCREEN SETUP ----------------
+const W = 900, H = 750;                       // s.setup(900, 750)
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const dpr = Math.max(1, window.devicePixelRatio || 1);
+canvas.width = W * dpr;
+canvas.height = H * dpr;
+canvas.style.aspectRatio = W + ' / ' + H;
+canvas.style.height = 'min(100vh, ' + (H / W) + ' * 100vw)';
+ctx.scale(dpr, dpr);
+ctx.lineCap = 'round';
+
+// ---------------- HEART SETTINGS ----------------
+const SCALE = 16;
+const THREADS = 700;
+const SEGMENTS = 12;
+const DRAW_MS = 5500;                         // total time to draw the heart
+
+// turtle coordinates (origin = centre, y up) -> canvas coordinates
+const px = x => W / 2 + x;
+const py = y => H / 2 - y;
+
+// Pink gradient
+function pinkColor(f) {
+  const red = 1.0;
+  const green = 0.12 + 0.55 * (1 - f);
+  const blue  = 0.35 + 0.55 * (1 - f);
+  return `rgb(${Math.round(red * 255)},${Math.round(green * 255)},${Math.round(blue * 255)})`;
+}
+
+const rand = (a, b) => a + Math.random() * (b - a);
+
+// ---------------- HEART DRAWING ----------------
+function drawThread(i) {
+  // Angle around the heart
+  const a = 2 * Math.PI * i / THREADS;
+
+  // Mathematical heart outline
+  const xo = 16 * Math.sin(a) ** 3 * SCALE;
+  const yo = (13 * Math.cos(a)
+            - 5  * Math.cos(2 * a)
+            - 2  * Math.cos(3 * a)
+            -      Math.cos(4 * a)) * SCALE;
+
+  // Random thread length
+  const L = rand(0.15, 1.0);
+
+  // Inner endpoint
+  const xi = xo * (1 - L);
+  const yi = yo * (1 - L);
+
+  // Draw each thread in small glowing-looking segments
+  for (let j = 0; j < SEGMENTS; j++) {
+    const f = j / SEGMENTS;
+
+    const x1 = xo + (xi - xo) * f;
+    const y1 = yo + (yi - yo) * f;
+    const x2 = xo + (xi - xo) * (f + 1 / SEGMENTS);
+    const y2 = yo + (yi - yo) * (f + 1 / SEGMENTS);
+
+    ctx.strokeStyle = pinkColor(f);
+    ctx.lineWidth = rand(0.7, 1.5);
+    ctx.beginPath();
+    ctx.moveTo(px(x1), py(y1));
+    ctx.lineTo(px(x2), py(y2));
+    ctx.stroke();
+  }
+}
+
+// ---------------- TYPING TEXT ----------------
+const TEXT = 'I love you forever';
+const TYPE_MS = 130;       // per letter
+const ERASE_MS = 70;       // per letter
+const HOLD_MS = 2500;      // pause when fully typed
+const PAUSE_MS = 600;      // pause when empty
+
+const TEXT_Y = 255;        // turtle-space y of the text baseline area
+ctx.font = 'bold 34px "Times New Roman", Times, serif';
+
+function renderText(str, cursor) {
+  // clear the text band only (heart stays untouched)
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, W, 165);
+
+  ctx.font = 'bold 34px "Times New Roman", Times, serif';
+  ctx.textBaseline = 'alphabetic';
+  ctx.textAlign = 'left';
+  const fullW = ctx.measureText(TEXT).width;
+  const x0 = W / 2 - fullW / 2;
+  const base = py(TEXT_Y - 18);
+
+  ctx.fillStyle = '#fff';
+  ctx.fillText(str, x0, base);
+
+  if (cursor) {
+    const cx = x0 + ctx.measureText(str).width + 1;
+    ctx.fillRect(cx, base - 30, 2, 38);
+  }
+}
+
+function startTyping() {
+  let n = 0, dir = 1;
+
+  (function step() {
+    renderText(TEXT.slice(0, n), true);
+    let delay;
+    if (dir === 1) {
+      if (n < TEXT.length) { n++; delay = TYPE_MS; }
+      else { dir = -1; delay = HOLD_MS; }
+    } else {
+      if (n > 0) { n--; delay = ERASE_MS; }
+      else { dir = 1; delay = PAUSE_MS; }
+    }
+    setTimeout(step, delay);
+  })();
+}
+
+// ---------------- RUN ----------------
+let drawn = 0;
+let t0 = null;
+
+function frame(ts) {
+  if (t0 === null) t0 = ts;
+  const target = Math.min(THREADS, Math.floor((ts - t0) / DRAW_MS * THREADS));
+  while (drawn < target) drawThread(drawn++);
+
+  if (drawn < THREADS) requestAnimationFrame(frame);
+  else startTyping();
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
